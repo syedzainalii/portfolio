@@ -47,11 +47,43 @@ function useDetail() {
   return [id, close];
 }
 
+// The viewer's own clock (their time zone) decides the sky. No location access needed.
+function useHour() {
+  const [hour, setHour] = useState(null);
+  useEffect(() => {
+    const update = () => setHour(new Date().getHours());
+    update();
+    const timer = setInterval(update, 60_000);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+  return hour;
+}
+
+function phaseFor(hour) {
+  if (hour === null) return undefined;
+  if (hour >= 5 && hour < 8) return "dawn";
+  if (hour >= 8 && hour < 17) return "day";
+  if (hour >= 17 && hour < 19) return "dusk";
+  return "night";
+}
+
+function greetingFor(hour) {
+  if (hour >= 5 && hour < 12) return "Good morning";
+  if (hour >= 12 && hour < 17) return "Good afternoon";
+  if (hour >= 17 && hour < 21) return "Good evening";
+  return "Good night";
+}
+
 export default function TaskHabitDashboard({ view = "overview" }) {
   const data = useTaskHabit();
+  const hour = useHour();
 
   return (
-    <article className={s.root}>
+    <article className={s.root} data-phase={phaseFor(hour)}>
       <Scene />
       <main className={s.page}>
         {!data.loaded ? (
@@ -61,7 +93,7 @@ export default function TaskHabitDashboard({ view = "overview" }) {
         ) : view === "habit" ? (
           <Habits data={data} />
         ) : (
-          <Overview data={data} />
+          <Overview data={data} greeting={greetingFor(hour)} />
         )}
       </main>
 
@@ -178,11 +210,9 @@ function Voyage({ stops }) {
 
 /* ---------- Overview ---------- */
 
-function Overview({ data }) {
+function Overview({ data, greeting }) {
   const { tasks, habits, toggleTask, toggleHabit } = data;
   const done = tasks.filter((t) => t.done).length;
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
   const stops = tasks.map((t) => ({
     id: t.id,
@@ -211,7 +241,7 @@ function Overview({ data }) {
         </section>
 
         <section className={s.glass}>
-          <h2>Tonight&apos;s lights</h2>
+          <h2>Your lights</h2>
           <ul className={s.lights}>
             {habits.map((h) => (
               <li key={h.id}>
