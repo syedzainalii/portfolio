@@ -8,7 +8,7 @@ import TaskHabitDashboard from "./TaskHabitDashboard";
 
 export default function ProjectDetail({ project }) {
   if (project.slug === "daymark") {
-    return <TaskHabitDashboard />;
+    return <TaskHabitDashboard view="overview" />;
   }
 
   const otherProjects = workData.filter((item) => item.slug !== project.slug).slice(0, 3);

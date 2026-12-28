@@ -8,7 +8,7 @@ import { usePathname } from "next/navigation";
 export default function SiteShell({ children }) {
   const { isDarkMode, setIsDarkMode } = useTheme();
   const pathname = usePathname();
-  const isStandaloneProject = pathname === "/project/daymark";
+  const isStandaloneProject = pathname === "/project/daymark" || pathname.startsWith("/project/daymark/");
 
   if (isStandaloneProject) {
     return (
