@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
-  Anchor, Check, ChevronLeft, ChevronRight, Compass, Plus, Sailboat, Sparkles, Trash2, TowerControl, X,
+  Anchor, Check, ChevronLeft, ChevronRight, Compass, Flame, Plus, Sailboat, Sparkles, Trash2, TowerControl, X,
 } from "lucide-react";
 import { useTaskHabit, fromKey, toKey, shift } from "./TaskHabitContext";
 import s from "./Daymark.module.css";
@@ -212,13 +212,13 @@ function Overview({ data }) {
 
         <section className={s.glass}>
           <h2>Tonight&apos;s lights</h2>
-          <ul className={s.quick}>
+          <ul className={s.lights}>
             {habits.map((h) => (
               <li key={h.id}>
                 <button type="button" aria-pressed={h.done} onClick={() => toggleHabit(h.id)}>
-                  <span>{h.icon}</span>
-                  <b>{h.name}</b>
-                  <i>{h.done && <Check size={16} strokeWidth={3} />}</i>
+                  <Lighthouse streak={h.streak} lit={h.done} size={72} />
+                  <b>{h.icon} {h.name}</b>
+                  <small>{h.done ? `Lit · ${h.streak} day streak` : "Tap to light"}</small>
                 </button>
               </li>
             ))}
@@ -432,6 +432,16 @@ function Lighthouse({ streak, lit, size = 96 }) {
   );
 }
 
+// A slide switch: the knob sails across and the lamp lights up.
+function LampSwitch({ on, name, onToggle }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={`Done today: ${name}`} className={s.lampSwitch} onClick={onToggle}>
+      <span className={s.knob}>{on ? <Check size={22} strokeWidth={3} /> : <Flame size={22} />}</span>
+      <span className={s.switchText}>{on ? "Lit for today" : "Light today's lamp"}</span>
+    </button>
+  );
+}
+
 function HabitList({ data }) {
   const { habits, today, addHabit, toggleHabit } = data;
   const [name, setName] = useState("");
@@ -466,9 +476,7 @@ function HabitList({ data }) {
                 </span>
               </span>
             </a>
-            <button type="button" className={s.tick} aria-pressed={h.done} onClick={() => toggleHabit(h.id)}>
-              <Check size={18} strokeWidth={3} /> {h.done ? "Done today" : "Mark today"}
-            </button>
+            <LampSwitch on={h.done} name={h.name} onToggle={() => toggleHabit(h.id)} />
           </li>
         ))}
       </ul>
@@ -545,9 +553,7 @@ function HabitDetail({ habit, data, close }) {
       </section>
 
       <div className={s.actions}>
-        <button type="button" className={s.primary} onClick={() => toggleHabit(habit.id)}>
-          <Check size={18} /> {habit.done ? "Undo today" : "Done today"}
-        </button>
+        <LampSwitch on={habit.done} name={habit.name} onToggle={() => toggleHabit(habit.id)} />
         <button type="button" className={s.danger} onClick={remove}><Trash2 size={17} /> Delete</button>
       </div>
     </>

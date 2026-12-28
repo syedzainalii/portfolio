@@ -41,7 +41,9 @@ const starterHabits = () => [
 function upgradeTask(task) {
   return {
     ...task,
-    subtasks: task.subtasks ?? [],
+    // Older saved tasks used number IDs; everything now expects text.
+    id: String(task.id),
+    subtasks: (task.subtasks ?? []).map((s) => ({ ...s, id: String(s.id) })),
     doneOn: task.done ? task.doneOn ?? todayKey() : null,
   };
 }
@@ -54,7 +56,7 @@ function upgradeHabit(habit) {
     const start = done ? 0 : 1;
     next = { ...rest, history: Array.from({ length: streak }, (_, i) => shift(todayKey(), -(i + start))) };
   }
-  return { ...next, created: next.created ?? [...next.history].sort()[0] ?? todayKey() };
+  return { ...next, id: String(next.id), created: next.created ?? [...next.history].sort()[0] ?? todayKey() };
 }
 
 function read(key) {
