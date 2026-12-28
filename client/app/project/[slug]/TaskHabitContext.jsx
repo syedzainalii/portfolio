@@ -3,58 +3,58 @@
 import { createContext, useContext, useEffect, useState } from "react";
 
 const TaskHabitContext = createContext(null);
+const pad = (n) => String(n).padStart(2, "0");
 
-// Local calendar date (not UTC), so the day changes at your midnight.
-export function dateKey(offset = 0) {
-  const d = new Date();
-  d.setDate(d.getDate() + offset);
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-function previousDay(key) {
+// Local calendar dates (not UTC), so the day changes at your midnight.
+export const toKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const fromKey = (key) => {
   const [y, m, d] = key.split("-").map(Number);
-  const date = new Date(y, m - 1, d - 1);
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
+  return new Date(y, m - 1, d);
+};
+export const shift = (key, n) => {
+  const d = fromKey(key);
+  d.setDate(d.getDate() + n);
+  return toKey(d);
+};
+const todayKey = () => toKey(new Date());
+const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
-// A streak stays alive until a whole day is missed.
-function countStreak(history, today) {
-  const days = new Set(history);
-  let day = days.has(today) ? today : previousDay(today);
-  let streak = 0;
-  while (days.has(day)) {
-    streak += 1;
-    day = previousDay(day);
-  }
-  return streak;
-}
+const defaultCategories = ["Work", "Personal", "Wellness"];
 
 const starterTasks = () => [
-  { id: 1, title: "Review project priorities", category: "Work", time: "09:30", done: true },
-  { id: 2, title: "Finish the landing page wireframe", category: "Work", time: "11:00", done: false },
-  { id: 3, title: "Take a proper lunch break", category: "Wellness", time: "12:30", done: false },
-  { id: 4, title: "Pick up groceries for dinner", category: "Personal", time: "16:30", done: false },
+  {
+    id: "t1", title: "Finish the landing page wireframe", category: "Work", time: "11:00", done: false,
+    subtasks: [
+      { id: "s1", title: "Sketch the hero section", done: true },
+      { id: "s2", title: "Lay out the project grid", done: false },
+      { id: "s3", title: "Check it on a phone", done: false },
+    ],
+  },
+  { id: "t2", title: "Take a proper lunch break", category: "Wellness", time: "12:30", done: false, subtasks: [] },
 ];
 
 const starterHabits = () => [
-  { id: "water", name: "Drink 8 glasses of water", icon: "💧", streak: 6, done: true },
-  { id: "reading", name: "Read for 20 minutes", icon: "📖", streak: 12, done: false },
-  { id: "walk", name: "Get outside for a walk", icon: "🌿", streak: 4, done: false },
+  { id: "water", name: "Drink 8 glasses of water", icon: "💧", history: [], created: todayKey() },
+  { id: "reading", name: "Read for 20 minutes", icon: "📖", history: [], created: todayKey() },
 ];
 
-// Converts the old { streak, done } shape into a list of completion dates.
-function upgradeHabit(habit) {
-  if (Array.isArray(habit.history)) return habit;
-  const { streak = 0, done = false, ...rest } = habit;
-  const start = done ? 0 : 1;
-  const history = Array.from({ length: streak }, (_, i) => dateKey(-(i + start)));
-  return { ...rest, history };
+function upgradeTask(task) {
+  return {
+    ...task,
+    subtasks: task.subtasks ?? [],
+    doneOn: task.done ? task.doneOn ?? todayKey() : null,
+  };
 }
 
-function upgradeTask(task) {
-  return task.done && !task.doneOn ? { ...task, doneOn: dateKey() } : task;
+function upgradeHabit(habit) {
+  let next = habit;
+  if (!Array.isArray(habit.history)) {
+    // Oldest format: only a streak number and a done flag.
+    const { streak = 0, done = false, ...rest } = habit;
+    const start = done ? 0 : 1;
+    next = { ...rest, history: Array.from({ length: streak }, (_, i) => shift(todayKey(), -(i + start))) };
+  }
+  return { ...next, created: next.created ?? [...next.history].sort()[0] ?? todayKey() };
 }
 
 function read(key) {
@@ -74,18 +74,46 @@ function write(key, value) {
   }
 }
 
+function currentStreak(days, today) {
+  let day = days.has(today) ? today : shift(today, -1);
+  let n = 0;
+  while (days.has(day)) {
+    n += 1;
+    day = shift(day, -1);
+  }
+  return n;
+}
+
+function bestStreak(days) {
+  let best = 0;
+  for (const day of days) {
+    if (days.has(shift(day, -1))) continue;
+    let n = 1;
+    while (days.has(shift(day, n))) n += 1;
+    best = Math.max(best, n);
+  }
+  return best;
+}
+
+// A task with subtasks is done exactly when all of them are done.
+function settle(task, subtasks) {
+  const done = subtasks.length ? subtasks.every((s) => s.done) : task.done;
+  return { ...task, subtasks, done, doneOn: done ? task.doneOn ?? todayKey() : null };
+}
+
 export function TaskHabitProvider({ children }) {
   const [tasks, setTasks] = useState([]);
   const [habits, setHabits] = useState([]);
+  const [categories, setCategories] = useState(defaultCategories);
   const [today, setToday] = useState("");
 
   useEffect(() => {
     setTasks((read("daymark-tasks") ?? starterTasks()).map(upgradeTask));
     setHabits((read("daymark-habits") ?? starterHabits()).map(upgradeHabit));
-    setToday(dateKey());
+    setCategories(read("daymark-categories") ?? defaultCategories);
+    setToday(todayKey());
 
-    // Roll over at midnight, or when the tab is opened again.
-    const refresh = () => setToday(dateKey());
+    const refresh = () => setToday(todayKey());
     const timer = setInterval(refresh, 60_000);
     document.addEventListener("visibilitychange", refresh);
     return () => {
@@ -96,90 +124,98 @@ export function TaskHabitProvider({ children }) {
 
   const loaded = today !== "";
 
-  useEffect(() => {
-    if (loaded) write("daymark-tasks", tasks);
-  }, [tasks, loaded]);
+  useEffect(() => { if (loaded) write("daymark-tasks", tasks); }, [tasks, loaded]);
+  useEffect(() => { if (loaded) write("daymark-habits", habits); }, [habits, loaded]);
+  useEffect(() => { if (loaded) write("daymark-categories", categories); }, [categories, loaded]);
 
-  useEffect(() => {
-    if (loaded) write("daymark-habits", habits);
-  }, [habits, loaded]);
+  const editTask = (id, change) => setTasks((all) => all.map((t) => (t.id === id ? change(t) : t)));
 
-  const toggleTask = (id) =>
-    setTasks((current) =>
-      current.map((task) =>
-        task.id === id ? { ...task, done: !task.done, doneOn: task.done ? null : dateKey() } : task,
-      ),
-    );
-
-  const addTask = (title, category = "Personal", time = "") => {
-    const cleanTitle = title.trim();
-    if (!cleanTitle) return;
-    setTasks((current) => [
-      ...current,
-      { id: Date.now(), title: cleanTitle, category, time: time || "Anytime", done: false },
-    ]);
+  const actions = {
+    addTask(title, category, time) {
+      if (!title.trim()) return;
+      setTasks((all) => [
+        ...all,
+        { id: newId(), title: title.trim(), category, time: time || "Anytime", done: false, doneOn: null, subtasks: [] },
+      ]);
+    },
+    toggleTask(id) {
+      editTask(id, (t) => ({
+        ...t,
+        done: !t.done,
+        doneOn: t.done ? null : todayKey(),
+        subtasks: t.subtasks.map((s) => ({ ...s, done: !t.done })),
+      }));
+    },
+    deleteTask(id) {
+      setTasks((all) => all.filter((t) => t.id !== id));
+    },
+    addSubtask(taskId, title) {
+      if (!title.trim()) return;
+      editTask(taskId, (t) => settle(t, [...t.subtasks, { id: newId(), title: title.trim(), done: false }]));
+    },
+    toggleSubtask(taskId, id) {
+      editTask(taskId, (t) => settle(t, t.subtasks.map((s) => (s.id === id ? { ...s, done: !s.done } : s))));
+    },
+    deleteSubtask(taskId, id) {
+      editTask(taskId, (t) => settle(t, t.subtasks.filter((s) => s.id !== id)));
+    },
+    addCategory(name) {
+      const clean = name.trim();
+      if (!clean) return null;
+      const existing = categories.find((c) => c.toLowerCase() === clean.toLowerCase());
+      if (existing) return existing;
+      setCategories((all) => [...all, clean]);
+      return clean;
+    },
+    deleteCategory(name) {
+      const rest = categories.filter((c) => c !== name);
+      if (!rest.length) return;
+      setCategories(rest);
+      setTasks((all) => all.map((t) => (t.category === name ? { ...t, category: rest[0] } : t)));
+    },
+    addHabit(name) {
+      if (!name.trim()) return;
+      setHabits((all) => [...all, { id: newId(), name: name.trim(), icon: "✦", history: [], created: todayKey() }]);
+    },
+    toggleHabit(id, day = todayKey()) {
+      setHabits((all) =>
+        all.map((h) =>
+          h.id === id
+            ? { ...h, history: h.history.includes(day) ? h.history.filter((d) => d !== day) : [...h.history, day] }
+            : h,
+        ),
+      );
+    },
+    deleteHabit(id) {
+      setHabits((all) => all.filter((h) => h.id !== id));
+    },
   };
 
-  const deleteTask = (id) => setTasks((current) => current.filter((task) => task.id !== id));
-
-  const toggleHabit = (id) => {
-    const day = dateKey();
-    setHabits((current) =>
-      current.map((habit) => {
-        if (habit.id !== id) return habit;
-        const history = habit.history.includes(day)
-          ? habit.history.filter((d) => d !== day)
-          : [...habit.history, day];
-        return { ...habit, history };
-      }),
-    );
-  };
-
-  const addHabit = (name) => {
-    const cleanName = name.trim();
-    if (!cleanName) return;
-    setHabits((current) => [
-      ...current,
-      { id: `habit-${Date.now()}`, name: cleanName, icon: "✦", history: [] },
-    ]);
-  };
-
-  const deleteHabit = (id) => setHabits((current) => current.filter((habit) => habit.id !== id));
-
-  // Today's route: unfinished tasks carry over, finished ones leave the next day.
+  const time = (t) => (/^\d{2}:\d{2}$/.test(t.time) ? t.time : "99:99");
+  // Unfinished tasks carry over; finished ones leave the next day.
   const todayTasks = tasks
-    .filter((task) => !task.done || task.doneOn === today)
-    .sort((a, b) => sortTime(a.time).localeCompare(sortTime(b.time)));
+    .filter((t) => !t.done || t.doneOn === today)
+    .sort((a, b) => time(a).localeCompare(time(b)));
 
-  const week = loaded ? [6, 5, 4, 3, 2, 1, 0].map((n) => dateKey(-n)) : [];
-  const viewHabits = habits.map((habit) => ({
-    ...habit,
-    done: habit.history.includes(today),
-    streak: loaded ? countStreak(habit.history, today) : 0,
-    week: week.map((day) => habit.history.includes(day)),
-  }));
+  const viewHabits = habits.map((h) => {
+    const days = new Set(h.history);
+    return {
+      ...h,
+      days,
+      done: days.has(today),
+      streak: loaded ? currentStreak(days, today) : 0,
+      best: loaded ? bestStreak(days) : 0,
+      start: [h.created, ...h.history].sort()[0],
+    };
+  });
 
   return (
     <TaskHabitContext.Provider
-      value={{
-        loaded,
-        tasks: todayTasks,
-        habits: viewHabits,
-        toggleTask,
-        addTask,
-        deleteTask,
-        toggleHabit,
-        addHabit,
-        deleteHabit,
-      }}
+      value={{ loaded, today, tasks: todayTasks, habits: viewHabits, categories, ...actions }}
     >
       {children}
     </TaskHabitContext.Provider>
   );
-}
-
-function sortTime(time) {
-  return /^\d{2}:\d{2}$/.test(time) ? time : "99:99";
 }
 
 export function useTaskHabit() {

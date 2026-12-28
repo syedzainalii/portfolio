@@ -1,52 +1,74 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { Anchor, Check, Compass, Plus, Sailboat, Trash2, TowerControl } from "lucide-react";
-import { useTaskHabit } from "./TaskHabitContext";
+import { useEffect, useState } from "react";
+import {
+  Anchor, Check, ChevronLeft, ChevronRight, Compass, Plus, Sailboat, Sparkles, Trash2, TowerControl, X,
+} from "lucide-react";
+import { useTaskHabit, fromKey, toKey, shift } from "./TaskHabitContext";
 import s from "./Daymark.module.css";
 
-const categories = ["Work", "Personal", "Wellness"];
-
+const base = "/project/daymark";
 const pages = [
-  { key: "overview", label: "Chart", href: "/project/daymark/overview", icon: Compass },
-  { key: "todo", label: "Tasks", href: "/project/daymark/todo", icon: Anchor },
-  { key: "habit", label: "Habits", href: "/project/daymark/habit", icon: TowerControl },
+  { key: "overview", label: "Harbour", href: `${base}/overview`, icon: Compass },
+  { key: "todo", label: "Tasks", href: `${base}/todo`, icon: Sparkles },
+  { key: "habit", label: "Habits", href: `${base}/habit`, icon: TowerControl },
 ];
 
-const headings = {
-  overview: ["Today's voyage", "Chart your day"],
-  todo: ["Buoys on your route", "Tasks"],
-  habit: ["Lights you keep burning", "Habits"],
-};
+// Detail screens live in the URL hash, so the phone's back button works.
+let openedHere = false;
+
+function useDetail() {
+  const [id, setId] = useState("");
+  useEffect(() => {
+    const sync = () => {
+      setId(window.location.hash.slice(1));
+      window.scrollTo(0, 0);
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    window.addEventListener("popstate", sync);
+    return () => {
+      window.removeEventListener("hashchange", sync);
+      window.removeEventListener("popstate", sync);
+    };
+  }, []);
+
+  const close = () => {
+    if (openedHere) {
+      openedHere = false;
+      window.history.back();
+    } else {
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+      setId("");
+    }
+  };
+
+  return [id, close];
+}
 
 export default function TaskHabitDashboard({ view = "overview" }) {
   const data = useTaskHabit();
-  const [eyebrow, title] = headings[view] ?? headings.overview;
 
   return (
     <article className={s.root}>
+      <Scene />
       <main className={s.page}>
-        <header className={s.header}>
-          <p className={s.eyebrow}>{eyebrow}</p>
-          <h1>{title}</h1>
-        </header>
-
         {!data.loaded ? (
-          <p className={s.empty}>Unrolling the chart…</p>
+          <p className={s.empty}>Casting off…</p>
         ) : view === "todo" ? (
-          <Tasks {...data} />
+          <Tasks data={data} />
         ) : view === "habit" ? (
-          <Habits {...data} />
+          <Habits data={data} />
         ) : (
-          <Overview {...data} />
+          <Overview data={data} />
         )}
       </main>
 
       <nav aria-label="Daymark pages" className={s.dock}>
         {pages.map(({ key, label, href, icon: Icon }) => (
           <Link key={key} href={href} aria-current={view === key ? "page" : undefined}>
-            <Icon size={20} />
+            <Icon size={22} />
             <span>{label}</span>
           </Link>
         ))}
@@ -55,142 +77,365 @@ export default function TaskHabitDashboard({ view = "overview" }) {
   );
 }
 
-function Overview({ tasks, habits, toggleTask, toggleHabit }) {
-  const done = tasks.filter((t) => t.done).length;
-  const lit = habits.filter((h) => h.done).length;
-  const next = tasks.find((t) => !t.done);
-
+// Sun or moon, stars, and three layers of moving water behind everything.
+function Scene() {
+  const wave = "M0 60 Q 150 10 300 60 T 600 60 T 900 60 T 1200 60 T 1500 60 T 1800 60 T 2100 60 T 2400 60 V 200 H 0 Z";
   return (
-    <>
-      <SeaChart tasks={tasks} toggleTask={toggleTask} />
-
-      <section className={s.log}>
-        <div>
-          <strong>{done}/{tasks.length}</strong>
-          <span>buoys reached</span>
-        </div>
-        <div>
-          <strong>{lit}/{habits.length}</strong>
-          <span>lights burning</span>
-        </div>
-        <div className={s.next}>
-          <strong>{next ? next.title : tasks.length ? "Safe in harbour" : "Open water"}</strong>
-          <span>{next ? `next buoy · ${next.time}` : tasks.length ? "all tasks done" : "add your first task"}</span>
-        </div>
-      </section>
-
-      <Coast habits={habits} toggleHabit={toggleHabit} />
-    </>
-  );
-}
-
-// Buoys zigzag from the harbour (left) to the end of the day (right).
-function SeaChart({ tasks, toggleTask }) {
-  const points = [{ x: 0, y: 160 }, ...tasks.map((_, i) => ({ x: i + 1, y: i % 2 ? 215 : 95 }))];
-  const step = 150;
-  const width = Math.max(720, tasks.length * step + 140);
-  const gap = tasks.length ? (width - 140) / tasks.length : 0;
-  const placed = points.map((p) => ({ x: 56 + p.x * gap, y: p.y }));
-  const route = placed
-    .map((p, i) => {
-      if (i === 0) return `M ${p.x} ${p.y}`;
-      const prev = placed[i - 1];
-      const mid = (prev.x + p.x) / 2;
-      return `C ${mid} ${prev.y}, ${mid} ${p.y}, ${p.x} ${p.y}`;
-    })
-    .join(" ");
-
-  // The boat waits beside the furthest buoy you have reached.
-  const reached = tasks.reduce((last, task, i) => (task.done ? i + 1 : last), 0);
-  const boat = placed[reached];
-
-  return (
-    <div className={s.chartScroll}>
-      <div className={s.chart} style={{ width }}>
-        <svg width={width} height="300" aria-hidden="true">
-          <path d={route} className={s.route} />
+    <div className={s.scene} aria-hidden="true">
+      <div className={s.stars} />
+      <div className={s.orb} />
+      {[s.wave1, s.wave2, s.wave3].map((layer) => (
+        <svg key={layer} className={`${s.wave} ${layer}`} viewBox="0 0 2400 200" preserveAspectRatio="none">
+          <path d={wave} />
         </svg>
-        <span className={s.harbour} style={{ left: placed[0].x, top: placed[0].y }}>Harbour</span>
-        {tasks.map((task, i) => (
-          <button
-            key={task.id}
-            type="button"
-            className={s.buoy}
-            aria-pressed={task.done}
-            onClick={() => toggleTask(task.id)}
-            style={{ left: placed[i + 1].x, top: placed[i + 1].y }}
-          >
-            <span className={s.float}>{task.done && <Check size={18} strokeWidth={3} />}</span>
-            <span className={s.tag}>
-              <b>{task.title}</b>
-              <small>{task.time}</small>
-            </span>
-          </button>
-        ))}
-        <span className={s.boat} style={{ left: boat.x, top: boat.y - 38 }} aria-hidden="true">
-          <Sailboat size={34} />
-        </span>
-      </div>
+      ))}
     </div>
   );
 }
 
-function Tasks({ tasks, toggleTask, addTask, deleteTask }) {
+function Header({ eyebrow, title, children }) {
+  return (
+    <header className={s.header}>
+      <div>
+        <p className={s.eyebrow}>{eyebrow}</p>
+        <h1>{title}</h1>
+      </div>
+      {children}
+    </header>
+  );
+}
+
+// A round porthole that fills with water as you make progress.
+function Porthole({ done, total }) {
+  const percent = total ? Math.round((done / total) * 100) : 0;
+  return (
+    <div className={s.porthole} role="img" aria-label={`${percent}% complete`}>
+      <i style={{ top: `${100 - percent}%` }} />
+      <b>{percent}%</b>
+    </div>
+  );
+}
+
+/* ---------- The sailing route (overview and subtask pages) ---------- */
+
+const ROW = 104;
+
+function Voyage({ stops }) {
+  const side = (i) => (i % 2 ? 76 : 24);
+  const points = [{ x: 50, y: 40 }, ...stops.map((_, i) => ({ x: side(i), y: 80 + i * ROW + ROW / 2 }))];
+  const height = 90 + stops.length * ROW;
+  const route = points
+    .map((p, i) => {
+      if (!i) return `M ${p.x} ${p.y}`;
+      const prev = points[i - 1];
+      const mid = (prev.y + p.y) / 2;
+      return `C ${prev.x} ${mid}, ${p.x} ${mid}, ${p.x} ${p.y}`;
+    })
+    .join(" ");
+  const reached = stops.reduce((last, stop, i) => (stop.done ? i + 1 : last), 0);
+  const boat = points[reached];
+
+  return (
+    <div className={s.voyage} style={{ height }}>
+      <svg viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" style={{ height }} aria-hidden="true">
+        <path d={route} className={s.route} vectorEffect="non-scaling-stroke" />
+      </svg>
+
+      {stops.map((stop, i) => {
+        const p = points[i + 1];
+        const Label = stop.href ? Link : "div";
+        return (
+          <div key={stop.id}>
+            <button
+              type="button"
+              className={s.buoy}
+              aria-pressed={stop.done}
+              aria-label={`${stop.done ? "Mark incomplete" : "Complete"}: ${stop.title}`}
+              onClick={stop.onToggle}
+              style={{ left: `${p.x}%`, top: p.y }}
+            >
+              {stop.done && <Check size={20} strokeWidth={3} />}
+            </button>
+            <Label
+              {...(stop.href ? { href: stop.href } : {})}
+              className={s.stopLabel}
+              data-side={i % 2 ? "left" : "right"}
+              style={{ top: p.y }}
+            >
+              <b>{stop.title}</b>
+              {stop.note && <small>{stop.note}</small>}
+            </Label>
+          </div>
+        );
+      })}
+
+      <span className={s.boat} style={{ left: `${boat.x}%`, top: boat.y - (reached ? 42 : 14) }} aria-hidden="true">
+        <Sailboat size={38} />
+      </span>
+    </div>
+  );
+}
+
+/* ---------- Overview ---------- */
+
+function Overview({ data }) {
+  const { tasks, habits, toggleTask, toggleHabit } = data;
+  const done = tasks.filter((t) => t.done).length;
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+
+  const stops = tasks.map((t) => ({
+    id: t.id,
+    title: t.title,
+    done: t.done,
+    note: t.subtasks.length
+      ? `${t.subtasks.filter((x) => x.done).length}/${t.subtasks.length} steps · open`
+      : t.time,
+    href: `${base}/todo#${t.id}`,
+    onToggle: () => toggleTask(t.id),
+  }));
+
+  return (
+    <>
+      <Header
+        eyebrow={new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
+        title={greeting}
+      >
+        <Porthole done={done + habits.filter((h) => h.done).length} total={tasks.length + habits.length} />
+      </Header>
+
+      <div className={s.columns}>
+        <section className={s.glass}>
+          <h2>Today&apos;s voyage</h2>
+          {stops.length ? <Voyage stops={stops} /> : <p className={s.empty}>Open water. Add a task to set sail.</p>}
+        </section>
+
+        <section className={s.glass}>
+          <h2>Tonight&apos;s lights</h2>
+          <ul className={s.quick}>
+            {habits.map((h) => (
+              <li key={h.id}>
+                <button type="button" aria-pressed={h.done} onClick={() => toggleHabit(h.id)}>
+                  <span>{h.icon}</span>
+                  <b>{h.name}</b>
+                  <i>{h.done && <Check size={16} strokeWidth={3} />}</i>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {!habits.length && <p className={s.empty}>No habits yet.</p>}
+        </section>
+      </div>
+    </>
+  );
+}
+
+/* ---------- Tasks: each task is a constellation ---------- */
+
+function Tasks({ data }) {
+  const [openId, close] = useDetail();
+  const task = data.tasks.find((t) => t.id === openId);
+  return task ? <TaskDetail key={task.id} task={task} data={data} close={close} /> : <TaskSky data={data} />;
+}
+
+function Constellation({ task }) {
+  const stars = task.subtasks.length ? task.subtasks : [task];
+  const seed = [...task.id].reduce((n, c) => n + c.charCodeAt(0), 0);
+  const points = stars.map((star, i) => ({
+    x: stars.length === 1 ? 110 : 16 + (i * 188) / (stars.length - 1),
+    y: 18 + ((seed + i * 37) % 46),
+    lit: star.done,
+  }));
+
+  return (
+    <svg viewBox="0 0 220 82" className={s.constellation} aria-hidden="true">
+      {points.slice(1).map((p, i) => (
+        <line key={i} x1={points[i].x} y1={points[i].y} x2={p.x} y2={p.y} data-lit={p.lit && points[i].lit} />
+      ))}
+      {points.map((p, i) => (
+        <circle key={i} cx={p.x} cy={p.y} r={p.lit ? 6 : 4} data-lit={p.lit} style={{ animationDelay: `${i * 0.4}s` }} />
+      ))}
+    </svg>
+  );
+}
+
+function TaskSky({ data }) {
+  const { tasks, categories, addTask, addCategory, deleteCategory } = data;
   const [title, setTitle] = useState("");
   const [time, setTime] = useState("");
-  const [category, setCategory] = useState("Personal");
+  const [category, setCategory] = useState(categories[0]);
   const [filter, setFilter] = useState("All");
+  const [newCategory, setNewCategory] = useState(null);
+
+  const chosen = categories.includes(category) ? category : categories[0];
   const visible = filter === "All" ? tasks : tasks.filter((t) => t.category === filter);
 
   const submit = (event) => {
     event.preventDefault();
     if (!title.trim()) return;
-    addTask(title, category, time);
+    addTask(title, chosen, time);
     setTitle("");
     setTime("");
     setFilter("All");
   };
 
+  const submitCategory = (event) => {
+    event.preventDefault();
+    const name = addCategory(newCategory);
+    if (name) setCategory(name);
+    setNewCategory(null);
+  };
+
+  const removeCategory = () => {
+    if (!window.confirm(`Delete "${filter}"? Its tasks move to another category.`)) return;
+    deleteCategory(filter);
+    setFilter("All");
+  };
+
   return (
     <>
-      <form onSubmit={submit} className={s.form}>
-        <input className={s.grow} aria-label="Task name" placeholder="Drop a new buoy…" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <input aria-label="Time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-        <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
+      <Header eyebrow="Your constellations" title="Tasks" />
+
+      <form onSubmit={submit} className={`${s.glass} ${s.form}`}>
+        <input className={s.full} aria-label="Task name" placeholder="Name a new task…" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <select aria-label="Category" value={chosen} onChange={(e) => setCategory(e.target.value)}>
           {categories.map((c) => <option key={c}>{c}</option>)}
         </select>
-        <button type="submit"><Plus size={18} /> Add</button>
+        <input aria-label="Time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+        <button type="submit" className={s.primary}><Plus size={18} /> Add</button>
       </form>
 
-      <div className={s.filters}>
+      <div className={s.chips}>
         {["All", ...categories].map((c) => (
           <button key={c} type="button" aria-pressed={filter === c} onClick={() => setFilter(c)}>{c}</button>
         ))}
+        {newCategory === null ? (
+          <button type="button" className={s.dashed} onClick={() => setNewCategory("")}><Plus size={14} /> Category</button>
+        ) : (
+          <form onSubmit={submitCategory} className={s.inline}>
+            <input autoFocus aria-label="Category name" placeholder="Category name" maxLength={24} value={newCategory} onChange={(e) => setNewCategory(e.target.value)} />
+            <button type="submit" aria-label="Save category"><Check size={16} /></button>
+            <button type="button" aria-label="Cancel" onClick={() => setNewCategory(null)}><X size={16} /></button>
+          </form>
+        )}
       </div>
+      {filter !== "All" && categories.length > 1 && (
+        <button type="button" className={s.link} onClick={removeCategory}>Delete “{filter}” category</button>
+      )}
 
-      <ol className={s.line}>
-        {visible.map((task) => (
-          <li key={task.id} data-done={task.done}>
-            <button type="button" className={s.knot} aria-pressed={task.done} aria-label={`${task.done ? "Mark incomplete" : "Complete"}: ${task.title}`} onClick={() => toggleTask(task.id)}>
-              {task.done && <Check size={16} strokeWidth={3} />}
-            </button>
-            <div className={s.entry}>
-              <b>{task.title}</b>
-              <small>{task.time} · {task.category}</small>
-            </div>
-            <button type="button" className={s.trash} aria-label={`Delete ${task.title}`} onClick={() => deleteTask(task.id)}>
-              <Trash2 size={16} />
-            </button>
+      <ul className={s.sky}>
+        {visible.map((t) => (
+          <li key={t.id}>
+            <a href={`#${t.id}`} onClick={() => { openedHere = true; }} data-done={t.done}>
+              <Constellation task={t} />
+              <b>{t.title}</b>
+              <small>
+                {t.category} · {t.time}
+                {t.subtasks.length > 0 && ` · ${t.subtasks.filter((x) => x.done).length}/${t.subtasks.length}`}
+              </small>
+            </a>
           </li>
         ))}
-      </ol>
-      {!visible.length && <p className={s.empty}>Open water. Nothing here yet.</p>}
+      </ul>
+      {!visible.length && <p className={s.empty}>A clear sky. Nothing here yet.</p>}
     </>
   );
 }
 
-function Habits({ habits, toggleHabit, addHabit, deleteHabit }) {
+function TaskDetail({ task, data, close }) {
+  const { toggleTask, deleteTask, addSubtask, toggleSubtask, deleteSubtask } = data;
+  const [title, setTitle] = useState("");
+  const done = task.subtasks.filter((x) => x.done).length;
+
+  const submit = (event) => {
+    event.preventDefault();
+    addSubtask(task.id, title);
+    setTitle("");
+  };
+
+  const remove = () => {
+    if (!window.confirm(`Delete "${task.title}"?`)) return;
+    close();
+    deleteTask(task.id);
+  };
+
+  return (
+    <>
+      <button type="button" className={s.back} onClick={close}><ChevronLeft size={18} /> All tasks</button>
+      <Header eyebrow={`${task.category} · ${task.time}`} title={task.title}>
+        <Porthole done={task.subtasks.length ? done : Number(task.done)} total={task.subtasks.length || 1} />
+      </Header>
+
+      <form onSubmit={submit} className={s.row}>
+        <input aria-label="Subtask name" placeholder="Add a subtask…" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <button type="submit" className={s.primary}><Plus size={18} /> Add</button>
+      </form>
+
+      {task.subtasks.length ? (
+        <>
+          <section className={s.glass}>
+            <Voyage
+              stops={task.subtasks.map((x) => ({
+                id: x.id, title: x.title, done: x.done, onToggle: () => toggleSubtask(task.id, x.id),
+              }))}
+            />
+          </section>
+          <details className={`${s.glass} ${s.manage}`}>
+            <summary>Remove subtasks</summary>
+            <ul>
+              {task.subtasks.map((x) => (
+                <li key={x.id}>
+                  <span>{x.title}</span>
+                  <button type="button" className={s.icon} aria-label={`Delete ${x.title}`} onClick={() => deleteSubtask(task.id, x.id)}>
+                    <Trash2 size={17} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </>
+      ) : (
+        <p className={s.empty}>Break this task into steps and your boat will sail through them.</p>
+      )}
+
+      <div className={s.actions}>
+        <button type="button" className={s.primary} onClick={() => toggleTask(task.id)}>
+          <Anchor size={18} /> {task.done ? "Mark as not done" : "Complete task"}
+        </button>
+        <button type="button" className={s.danger} onClick={remove}><Trash2 size={17} /> Delete</button>
+      </div>
+    </>
+  );
+}
+
+/* ---------- Habits ---------- */
+
+function Habits({ data }) {
+  const [openId, close] = useDetail();
+  const habit = data.habits.find((h) => h.id === openId);
+  return habit ? <HabitDetail key={habit.id} habit={habit} data={data} close={close} /> : <HabitList data={data} />;
+}
+
+function Lighthouse({ streak, lit, size = 96 }) {
+  const reach = 24 + Math.min(streak, 14) * 4;
+  return (
+    <svg className={s.lighthouse} viewBox="0 0 180 120" style={{ width: size * 1.5, height: size }} aria-hidden="true">
+      <g className={s.beam} style={{ opacity: lit ? 0.9 : streak ? 0.3 : 0 }}>
+        <path d={`M90 34 L${90 - reach} 14 L${90 - reach} 54 Z`} />
+        <path d={`M90 34 L${90 + reach} 14 L${90 + reach} 54 Z`} />
+      </g>
+      <path className={s.tower} d="M78 108 L83 44 H97 L102 108 Z" />
+      <path className={s.stripe} d="M81.5 63 H98.5 L99.7 78 H80.3 Z M79.3 92 H100.7 L102 108 H78 Z M79 28 L90 17 L101 28 Z M79 42 H101 V46 H79 Z" />
+      <rect className={s.lamp} data-lit={lit} x="82" y="28" width="16" height="14" rx="2" />
+      <path className={s.rock} d="M52 118 Q68 102 90 108 Q116 102 130 118 Z" />
+    </svg>
+  );
+}
+
+function HabitList({ data }) {
+  const { habits, today, addHabit, toggleHabit } = data;
   const [name, setName] = useState("");
+  const week = [6, 5, 4, 3, 2, 1, 0].map((n) => shift(today, -n));
 
   const submit = (event) => {
     event.preventDefault();
@@ -200,57 +445,111 @@ function Habits({ habits, toggleHabit, addHabit, deleteHabit }) {
 
   return (
     <>
-      <form onSubmit={submit} className={s.form}>
-        <input className={s.grow} aria-label="Habit name" placeholder="Build a new lighthouse…" value={name} onChange={(e) => setName(e.target.value)} />
-        <button type="submit"><Plus size={18} /> Add</button>
+      <Header eyebrow="Keep them burning" title="Habits" />
+      <form onSubmit={submit} className={s.row}>
+        <input aria-label="Habit name" placeholder="Add a new habit…" value={name} onChange={(e) => setName(e.target.value)} />
+        <button type="submit" className={s.primary}><Plus size={18} /> Add</button>
       </form>
-      <Coast habits={habits} toggleHabit={toggleHabit} deleteHabit={deleteHabit} />
+
+      <ul className={s.habits}>
+        {habits.map((h) => (
+          <li key={h.id} className={s.glass}>
+            <a href={`#${h.id}`} onClick={() => { openedHere = true; }}>
+              <Lighthouse streak={h.streak} lit={h.done} size={68} />
+              <span>
+                <b>{h.icon} {h.name}</b>
+                <small>{h.streak} day streak · view history <ChevronRight size={14} /></small>
+                <span className={s.week}>
+                  {week.map((day) => (
+                    <i key={day} data-state={h.days.has(day) ? "done" : day >= h.start && day < today ? "missed" : "none"} />
+                  ))}
+                </span>
+              </span>
+            </a>
+            <button type="button" className={s.tick} aria-pressed={h.done} onClick={() => toggleHabit(h.id)}>
+              <Check size={18} strokeWidth={3} /> {h.done ? "Done today" : "Mark today"}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {!habits.length && <p className={s.empty}>A dark coast. Add a habit to light it.</p>}
     </>
   );
 }
 
-function Coast({ habits, toggleHabit, deleteHabit }) {
-  if (!habits.length) return <p className={s.empty}>A dark coast. Add a habit to light it.</p>;
+function HabitDetail({ habit, data, close }) {
+  const { today, toggleHabit, deleteHabit } = data;
+  const [month, setMonth] = useState(() => today.slice(0, 7));
+  const first = fromKey(`${month}-01`);
+  const year = first.getFullYear();
+  const index = first.getMonth();
+  const length = new Date(year, index + 1, 0).getDate();
+  const blanks = (first.getDay() + 6) % 7; // weeks start on Monday
+  const days = Array.from({ length }, (_, i) => toKey(new Date(year, index, i + 1)));
+
+  const state = (day) => {
+    if (habit.days.has(day)) return "done";
+    if (day > today) return "future";
+    if (day === today) return "today";
+    return day >= habit.start ? "missed" : "none";
+  };
+  const count = (kind) => days.filter((d) => state(d) === kind).length;
+  const move = (n) => setMonth(toKey(new Date(year, index + n, 1)).slice(0, 7));
+
+  const remove = () => {
+    if (!window.confirm(`Delete "${habit.name}" and its history?`)) return;
+    close();
+    deleteHabit(habit.id);
+  };
 
   return (
-    <ul className={s.coast}>
-      {habits.map((habit) => (
-        <li key={habit.id} data-lit={habit.done}>
-          <button type="button" className={s.tower} aria-pressed={habit.done} onClick={() => toggleHabit(habit.id)}>
-            <Lighthouse streak={habit.streak} lit={habit.done} />
-            <b>{habit.icon} {habit.name}</b>
-            <small>{habit.streak} day streak</small>
-            <span className={s.week} aria-label={`${habit.week.filter(Boolean).length} of the last 7 days`}>
-              {habit.week.map((on, i) => <i key={i} data-on={on} />)}
-            </span>
-          </button>
-          {deleteHabit && (
-            <button type="button" className={s.trash} aria-label={`Delete ${habit.name}`} onClick={() => deleteHabit(habit.id)}>
-              <Trash2 size={16} />
+    <>
+      <button type="button" className={s.back} onClick={close}><ChevronLeft size={18} /> All habits</button>
+      <Header eyebrow="Ship's log" title={`${habit.icon} ${habit.name}`} />
+
+      <section className={`${s.glass} ${s.hero}`}>
+        <Lighthouse streak={habit.streak} lit={habit.done} size={130} />
+        <dl>
+          <div><dt>Current streak</dt><dd>{habit.streak}</dd></div>
+          <div><dt>Best streak</dt><dd>{habit.best}</dd></div>
+          <div><dt>Done this month</dt><dd>{count("done")}</dd></div>
+          <div><dt>Missed this month</dt><dd>{count("missed")}</dd></div>
+        </dl>
+      </section>
+
+      <section className={s.glass}>
+        <div className={s.month}>
+          <button type="button" className={s.icon} aria-label="Previous month" onClick={() => move(-1)}><ChevronLeft /></button>
+          <h2>{first.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2>
+          <button type="button" className={s.icon} aria-label="Next month" disabled={month >= today.slice(0, 7)} onClick={() => move(1)}><ChevronRight /></button>
+        </div>
+        <div className={s.calendar}>
+          {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <small key={i}>{d}</small>)}
+          {Array.from({ length: blanks }, (_, i) => <span key={`b${i}`} />)}
+          {days.map((day, i) => (
+            <button
+              key={day}
+              type="button"
+              data-state={state(day)}
+              data-today={day === today}
+              disabled={day > today}
+              aria-pressed={habit.days.has(day)}
+              aria-label={`${day}: ${state(day)}`}
+              onClick={() => toggleHabit(habit.id, day)}
+            >
+              {i + 1}
             </button>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
+          ))}
+        </div>
+        <p className={s.legend}><i data-state="done" /> Done <i data-state="missed" /> Missed · tap a day to correct it</p>
+      </section>
 
-// The beam reaches further as the streak grows (maximum at 14 days).
-function Lighthouse({ streak, lit }) {
-  const reach = 24 + Math.min(streak, 14) * 4;
-  const glow = lit ? 0.85 : streak ? 0.25 : 0;
-
-  return (
-    <svg className={s.lighthouse} viewBox="0 0 180 120" width="180" height="120" aria-hidden="true">
-      <g className={s.beam} style={{ opacity: glow }}>
-        <path d={`M90 34 L${90 - reach} 14 L${90 - reach} 54 Z`} />
-        <path d={`M90 34 L${90 + reach} 14 L${90 + reach} 54 Z`} />
-      </g>
-      <path className={s.body} d="M78 108 L83 44 H97 L102 108 Z" />
-      <path className={s.stripe} d="M81.5 63 H98.5 L99.7 78 H80.3 Z M79.3 92 H100.7 L102 108 H78 Z" />
-      <rect className={s.lamp} x="82" y="28" width="16" height="14" rx="2" />
-      <path className={s.stripe} d="M79 28 L90 17 L101 28 Z M79 42 H101 V46 H79 Z" />
-      <path className={s.rock} d="M52 118 Q68 102 90 108 Q116 102 130 118 Z" />
-    </svg>
+      <div className={s.actions}>
+        <button type="button" className={s.primary} onClick={() => toggleHabit(habit.id)}>
+          <Check size={18} /> {habit.done ? "Undo today" : "Done today"}
+        </button>
+        <button type="button" className={s.danger} onClick={remove}><Trash2 size={17} /> Delete</button>
+      </div>
+    </>
   );
 }
