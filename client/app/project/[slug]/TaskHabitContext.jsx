@@ -76,25 +76,28 @@ function write(key, value) {
   }
 }
 
-function currentStreak(days, today) {
-  let day = days.has(today) ? today : shift(today, -1);
-  let n = 0;
-  while (days.has(day)) {
-    n += 1;
-    day = shift(day, -1);
-  }
-  return n;
-}
+const weekOf = (day) => shift(day, -((fromKey(day).getDay() + 6) % 7));
 
-function bestStreak(days) {
+// One missed day a week is sheltered from the storm, so the streak survives it.
+function sail(days, start, today) {
+  let streak = 0;
   let best = 0;
-  for (const day of days) {
-    if (days.has(shift(day, -1))) continue;
-    let n = 1;
-    while (days.has(shift(day, n))) n += 1;
-    best = Math.max(best, n);
+  const used = new Set();
+  const sheltered = new Set();
+  for (let day = start; day <= today; day = shift(day, 1)) {
+    if (days.has(day)) {
+      streak += 1;
+      best = Math.max(best, streak);
+    } else if (day !== today) {
+      if (days.has(shift(day, -1)) && !used.has(weekOf(day))) {
+        used.add(weekOf(day));
+        sheltered.add(day);
+      } else {
+        streak = 0;
+      }
+    }
   }
-  return best;
+  return { streak, best, sheltered };
 }
 
 // A task with subtasks is done exactly when all of them are done.
@@ -108,11 +111,22 @@ export function TaskHabitProvider({ children }) {
   const [habits, setHabits] = useState([]);
   const [categories, setCategories] = useState(defaultCategories);
   const [today, setToday] = useState("");
+  const [log, setLog] = useState({ tasks: [], focus: [] });
+  const [timer, setTimer] = useState(null);
+  const [arrived, setArrived] = useState(null);
 
   useEffect(() => {
     setTasks((read("daymark-tasks") ?? starterTasks()).map(upgradeTask));
     setHabits((read("daymark-habits") ?? starterHabits()).map(upgradeHabit));
     setCategories(read("daymark-categories") ?? defaultCategories);
+    try {
+      const savedLog = JSON.parse(localStorage.getItem("daymark-log"));
+      if (savedLog?.tasks && savedLog?.focus) setLog(savedLog);
+      const savedTimer = JSON.parse(localStorage.getItem("daymark-timer"));
+      if (savedTimer?.end) setTimer(savedTimer);
+    } catch {
+      // Start with an empty log.
+    }
     setToday(todayKey());
 
     const refresh = () => setToday(todayKey());
@@ -130,9 +144,59 @@ export function TaskHabitProvider({ children }) {
   useEffect(() => { if (loaded) write("daymark-habits", habits); }, [habits, loaded]);
   useEffect(() => { if (loaded) write("daymark-categories", categories); }, [categories, loaded]);
 
+  useEffect(() => { if (loaded) write("daymark-log", log); }, [log, loaded]);
+  useEffect(() => { if (loaded) write("daymark-timer", timer); }, [timer, loaded]);
+
+  // Remember finished tasks, so miles survive after a task leaves the screen.
+  useEffect(() => {
+    if (!loaded) return;
+    setLog((old) => {
+      const known = new Set(tasks.map((t) => t.id));
+      const finished = tasks
+        .filter((t) => t.done)
+        .map((t) => ({ id: t.id, title: t.title, day: t.doneOn, big: Boolean(t.big) }));
+      return { ...old, tasks: [...old.tasks.filter((e) => !known.has(e.id)), ...finished] };
+    });
+  }, [tasks, loaded]);
+
+  // Finish the focus session even if you are on another Daymark page.
+  useEffect(() => {
+    if (!timer) return;
+    const check = () => {
+      if (Date.now() < timer.end) return;
+      setLog((old) =>
+        old.focus.some((f) => f.id === timer.end)
+          ? old
+          : { ...old, focus: [...old.focus, { id: timer.end, day: toKey(new Date(timer.end)), minutes: timer.minutes }] },
+      );
+      setArrived(timer);
+      setTimer(null);
+    };
+    const wait = setTimeout(check, Math.max(0, timer.end - Date.now()));
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearTimeout(wait);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [timer]);
+
   const editTask = (id, change) => setTasks((all) => all.map((t) => (t.id === id ? change(t) : t)));
 
   const actions = {
+    // Only one big catch a day.
+    toggleBig(id) {
+      setTasks((all) => {
+        if (all.some((t) => t.big && t.done && t.doneOn === todayKey())) return all;
+        return all.map((t) => (t.done ? t : { ...t, big: t.id === id ? !t.big : false }));
+      });
+    },
+    startFocus(minutes, taskId, title) {
+      setArrived(null);
+      setTimer({ end: Date.now() + minutes * 60_000, minutes, taskId, title });
+    },
+    stopFocus() {
+      setTimer(null);
+    },
     addTask(title, category, time) {
       if (!title.trim()) return;
       setTasks((all) => [
@@ -205,15 +269,20 @@ export function TaskHabitProvider({ children }) {
       ...h,
       days,
       done: days.has(today),
-      streak: loaded ? currentStreak(days, today) : 0,
-      best: loaded ? bestStreak(days) : 0,
       start: [h.created, ...h.history].sort()[0],
+      ...sail(days, [h.created, ...h.history].sort()[0], today || todayKey()),
     };
   });
 
+  // 10 miles a task (20 for the big catch), 3 a habit day, 1 per 5 focus minutes.
+  const miles =
+    log.tasks.reduce((n, t) => n + (t.big ? 20 : 10), 0) +
+    habits.reduce((n, h) => n + h.history.length * 3, 0) +
+    log.focus.reduce((n, f) => n + Math.floor(f.minutes / 5), 0);
+
   return (
     <TaskHabitContext.Provider
-      value={{ loaded, today, tasks: todayTasks, habits: viewHabits, categories, ...actions }}
+      value={{ loaded, today, log, timer, arrived, miles, tasks: todayTasks, habits: viewHabits, categories, ...actions }}
     >
       {children}
     </TaskHabitContext.Provider>

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
-  Anchor, Check, ChevronLeft, ChevronRight, Compass, Flame, Plus, Sailboat, Sparkles, Trash2, TowerControl, X,
+  Anchor, Check, ChevronLeft, ChevronRight, Compass, Flame, Plus, Sparkles, Star, Timer, Trophy, Trash2, TowerControl, X,
 } from "lucide-react";
 import { useTaskHabit, fromKey, toKey, shift } from "./TaskHabitContext";
 import s from "./Daymark.module.css";
@@ -13,6 +13,8 @@ const pages = [
   { key: "overview", label: "Harbour", href: `${base}/overview`, icon: Compass },
   { key: "todo", label: "Tasks", href: `${base}/todo`, icon: Sparkles },
   { key: "habit", label: "Habits", href: `${base}/habit`, icon: TowerControl },
+  { key: "focus", label: "Focus", href: `${base}/focus`, icon: Timer },
+  { key: "cove", label: "Cove", href: `${base}/cove`, icon: Trophy },
 ];
 
 // Detail screens live in the URL hash, so the phone's back button works.
@@ -92,6 +94,10 @@ export default function TaskHabitDashboard({ view = "overview" }) {
           <Tasks data={data} />
         ) : view === "habit" ? (
           <Habits data={data} />
+        ) : view === "focus" ? (
+          <Focus data={data} />
+        ) : view === "cove" ? (
+          <Cove data={data} />
         ) : (
           <Overview data={data} greeting={greetingFor(hour)} />
         )}
@@ -148,11 +154,190 @@ function Porthole({ done, total }) {
   );
 }
 
+/* ---------- Ship, gull and fireworks ---------- */
+
+const ships = [
+  { at: 0, name: "Dinghy" },
+  { at: 30, name: "Cutter" },
+  { at: 80, name: "Schooner" },
+  { at: 150, name: "Galleon" },
+];
+const shipLevel = (miles) => ships.filter((x) => miles >= x.at).length - 1;
+
+function Ship({ level, size = 44 }) {
+  return (
+    <svg className={s.ship} viewBox="0 0 64 56" style={{ width: size, height: size * 0.875 }} aria-hidden="true">
+      <path className={s.mast} d="M31 6 V40" />
+      <path className={s.sail} d="M33 10 Q52 22 50 36 H33 Z" />
+      {level >= 1 && <path className={s.sail2} d="M29 16 L12 36 H29 Z" />}
+      {level >= 2 && <path className={s.sail} d="M46 16 Q62 26 59 36 H52 Q54 26 46 16 Z" />}
+      {level >= 3 && <path className={s.flag} d="M31 2 L44 6 L31 10 Z" />}
+      <path className={s.hull} d="M6 40 H58 L49 52 H16 Z" />
+    </svg>
+  );
+}
+
+function Celebration() {
+  return (
+    <>
+      <div className={s.fireworks} aria-hidden="true">
+        {[0, 1, 2].map((b) => (
+          <div key={b} className={s.burst}>
+            {Array.from({ length: 12 }, (_, i) => <i key={i} style={{ "--a": `${i * 30}deg` }} />)}
+          </div>
+        ))}
+      </div>
+      <div className={`${s.glass} ${s.gull}`} role="status">
+        <svg viewBox="0 0 80 40" aria-hidden="true"><path d="M4 24 Q20 2 40 22 Q60 2 76 24 Q58 14 42 30 H38 Q22 14 4 24 Z" /></svg>
+        <p><b>All lights lit, all buoys reached.</b> Your harbour gull is proud of today.</p>
+      </div>
+    </>
+  );
+}
+
+/* ---------- Focus Voyage ---------- */
+
+function Focus({ data }) {
+  const { tasks, timer, arrived, startFocus, stopFocus, toggleTask } = data;
+  const [minutes, setMinutes] = useState(25);
+  const [taskId, setTaskId] = useState("");
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!timer) return;
+    setNow(Date.now());
+    const tick = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(tick);
+  }, [timer]);
+
+  const open = tasks.filter((t) => !t.done);
+  const total = (timer?.minutes ?? minutes) * 60;
+  const left = timer ? Math.min(total, Math.max(0, Math.ceil((timer.end - now) / 1000))) : total;
+  const progress = 1 - left / total;
+  const finishedTask = arrived && open.find((t) => t.id === arrived.taskId);
+
+  const start = () => {
+    const task = open.find((t) => t.id === taskId);
+    startFocus(minutes, task?.id ?? null, task?.title ?? "Open sea");
+  };
+
+  return (
+    <>
+      <Header eyebrow={timer ? "Under way" : "One task at a time"} title="Focus Voyage" />
+      <section className={`${s.glass} ${s.focus}`}>
+        <b className={s.clock}>{String(Math.floor(left / 60)).padStart(2, "0")}:{String(left % 60).padStart(2, "0")}</b>
+        <p>{timer ? timer.title : arrived ? "Land ho! Voyage complete." : "Choose a course and set sail."}</p>
+
+        <div className={s.strait}>
+          <span style={{ left: `calc(${progress * 100}% - ${progress * 56}px)` }}>
+            <Ship level={shipLevel(data.miles)} size={56} />
+          </span>
+        </div>
+
+        {timer ? (
+          <button type="button" className={s.danger} onClick={stopFocus}><X size={18} /> Abandon voyage</button>
+        ) : (
+          <>
+            <select aria-label="Task to focus on" value={taskId} onChange={(e) => setTaskId(e.target.value)}>
+              <option value="">Open sea (no task)</option>
+              {open.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+            </select>
+            <div className={s.chips}>
+              {[15, 25, 45].map((m) => (
+                <button key={m} type="button" aria-pressed={minutes === m} onClick={() => setMinutes(m)}>{m} min</button>
+              ))}
+            </div>
+            <button type="button" className={s.primary} onClick={start}><Anchor size={18} /> Set sail</button>
+            {finishedTask && (
+              <button type="button" className={s.danger} onClick={() => toggleTask(finishedTask.id)}>
+                <Check size={18} /> Mark “{finishedTask.title}” done
+              </button>
+            )}
+          </>
+        )}
+      </section>
+    </>
+  );
+}
+
+/* ---------- Trophy Cove ---------- */
+
+const islands = ["Gull Rock", "Coral Cay", "Palm Reach", "Lantern Isle", "Whale Point", "Treasure Atoll"];
+
+function Cove({ data }) {
+  const { miles, log, habits, today } = data;
+  const level = shipLevel(miles);
+  const next = ships[level + 1];
+
+  const week = [6, 5, 4, 3, 2, 1, 0].map((n) => {
+    const day = shift(today, -n);
+    const tasks = log.tasks.filter((t) => t.day === day).length;
+    const lights = habits.filter((h) => h.days.has(day)).length;
+    return { day, tasks, lights, total: tasks + lights };
+  });
+  const sum = (key) => week.reduce((n, d) => n + d[key], 0);
+  const focus = log.focus.filter((f) => f.day >= week[0].day).reduce((n, f) => n + f.minutes, 0);
+  const top = Math.max(1, ...week.map((d) => d.total));
+  const bestDay = week.find((d) => d.total === top);
+  const rank = (h) => week.filter((d) => h.days.has(d.day)).length;
+  const strongest = [...habits].sort((a, b) => rank(b) - rank(a))[0];
+  const name = (day) => fromKey(day).toLocaleDateString(undefined, { weekday: "short" });
+
+  return (
+    <>
+      <Header eyebrow={`${miles} miles sailed`} title="Trophy Cove" />
+
+      <section className={`${s.glass} ${s.shipCard}`}>
+        <Ship level={level} size={120} />
+        <h2>{ships[level].name}</h2>
+        <p>{next ? `${next.at - miles} miles until the ${next.name}` : "Your fleet’s finest ship."}</p>
+        <div className={s.meter}>
+          <i style={{ width: next ? `${((miles - ships[level].at) / (next.at - ships[level].at)) * 100}%` : "100%" }} />
+        </div>
+        <small>Task 10 · big catch 20 · habit day 3 · 5 focus minutes 1</small>
+      </section>
+
+      <section className={s.glass}>
+        <h2>Islands</h2>
+        <ul className={s.islands}>
+          {islands.map((island, i) => {
+            const found = miles >= (i + 1) * 50;
+            return (
+              <li key={island} data-found={found}>
+                <span>{found ? "🏝️" : "🌫️"}</span>
+                <b>{found ? island : "Uncharted"}</b>
+                <small>{(i + 1) * 50} miles</small>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <section className={s.glass}>
+        <h2>Last 7 days</h2>
+        <div className={s.bars}>
+          {week.map((d) => (
+            <div key={d.day} aria-label={`${name(d.day)}: ${d.total}`}>
+              <b>{d.total}</b>
+              <i style={{ height: `${(d.total / top) * 90}px` }} />
+              <small>{name(d.day)}</small>
+            </div>
+          ))}
+        </div>
+        <p>Tasks: {sum("tasks")} · Habit check-ins: {sum("lights")} · Focus minutes: {focus}</p>
+        {sum("total") > 0 && <p>Best day: {name(bestDay.day)}</p>}
+        {strongest && rank(strongest) > 0 && <p>Strongest habit: {strongest.icon} {strongest.name} ({rank(strongest)}/7)</p>}
+      </section>
+    </>
+  );
+}
+
 /* ---------- The sailing route (overview and subtask pages) ---------- */
 
 const ROW = 104;
 
 function Voyage({ stops }) {
+  const { miles } = useTaskHabit();
   const side = (i) => (i % 2 ? 76 : 24);
   const points = [{ x: 50, y: 40 }, ...stops.map((_, i) => ({ x: side(i), y: 80 + i * ROW + ROW / 2 }))];
   const height = 90 + stops.length * ROW;
@@ -202,7 +387,7 @@ function Voyage({ stops }) {
       })}
 
       <span className={s.boat} style={{ left: `${boat.x}%`, top: boat.y - (reached ? 42 : 14) }} aria-hidden="true">
-        <Sailboat size={38} />
+        <Ship level={shipLevel(miles)} />
       </span>
     </div>
   );
@@ -216,7 +401,7 @@ function Overview({ data, greeting }) {
 
   const stops = tasks.map((t) => ({
     id: t.id,
-    title: t.title,
+    title: t.big ? `★ ${t.title}` : t.title,
     done: t.done,
     note: t.subtasks.length
       ? `${t.subtasks.filter((x) => x.done).length}/${t.subtasks.length} steps · open`
@@ -233,6 +418,8 @@ function Overview({ data, greeting }) {
       >
         <Porthole done={done + habits.filter((h) => h.done).length} total={tasks.length + habits.length} />
       </Header>
+
+      {tasks.length + habits.length > 0 && done === tasks.length && habits.every((h) => h.done) && <Celebration />}
 
       <div className={s.columns}>
         <section className={s.glass}>
@@ -358,7 +545,7 @@ function TaskSky({ data }) {
           <li key={t.id}>
             <a href={`#${t.id}`} onClick={() => { openedHere = true; }} data-done={t.done}>
               <Constellation task={t} />
-              <b>{t.title}</b>
+              <b>{t.big ? "★ " : ""}{t.title}</b>
               <small>
                 {t.category} · {t.time}
                 {t.subtasks.length > 0 && ` · ${t.subtasks.filter((x) => x.done).length}/${t.subtasks.length}`}
@@ -373,7 +560,7 @@ function TaskSky({ data }) {
 }
 
 function TaskDetail({ task, data, close }) {
-  const { toggleTask, deleteTask, addSubtask, toggleSubtask, deleteSubtask } = data;
+  const { toggleTask, toggleBig, deleteTask, addSubtask, toggleSubtask, deleteSubtask } = data;
   const [title, setTitle] = useState("");
   const done = task.subtasks.filter((x) => x.done).length;
 
@@ -431,6 +618,9 @@ function TaskDetail({ task, data, close }) {
       <div className={s.actions}>
         <button type="button" className={s.primary} onClick={() => toggleTask(task.id)}>
           <Anchor size={18} /> {task.done ? "Mark as not done" : "Complete task"}
+        </button>
+        <button type="button" className={s.danger} aria-pressed={Boolean(task.big)} disabled={task.done} onClick={() => toggleBig(task.id)}>
+          <Star size={17} fill={task.big ? "currentColor" : "none"} /> {task.big ? "Big catch" : "Make big catch"}
         </button>
         <button type="button" className={s.danger} onClick={remove}><Trash2 size={17} /> Delete</button>
       </div>
@@ -501,7 +691,7 @@ function HabitList({ data }) {
                 <small>{h.streak} day streak · view history <ChevronRight size={14} /></small>
                 <span className={s.week}>
                   {week.map((day) => (
-                    <i key={day} data-state={h.days.has(day) ? "done" : day >= h.start && day < today ? "missed" : "none"} />
+                    <i key={day} data-state={h.days.has(day) ? "done" : h.sheltered.has(day) ? "storm" : day >= h.start && day < today ? "missed" : "none"} />
                   ))}
                 </span>
               </span>
@@ -527,6 +717,7 @@ function HabitDetail({ habit, data, close }) {
 
   const state = (day) => {
     if (habit.days.has(day)) return "done";
+    if (habit.sheltered.has(day)) return "storm";
     if (day > today) return "future";
     if (day === today) return "today";
     return day >= habit.start ? "missed" : "none";
@@ -579,7 +770,7 @@ function HabitDetail({ habit, data, close }) {
             </button>
           ))}
         </div>
-        <p className={s.legend}><i data-state="done" /> Done <i data-state="missed" /> Missed · tap a day to correct it</p>
+        <p className={s.legend}><i data-state="done" /> Done <i data-state="missed" /> Missed <i data-state="storm" /> Storm shelter · tap a day to correct it</p>
       </section>
 
       <div className={s.actions}>

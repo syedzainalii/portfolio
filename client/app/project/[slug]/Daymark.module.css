@@ -199,8 +199,8 @@
 .root .legend { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; font-size: 0.8rem; color: var(--muted); }
 
 /* Bottom bar */
-.dock { position: fixed; z-index: 20; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); max-width: 420px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px; border: 1px solid var(--line); border-radius: 24px; background: var(--glass); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
-.dock a { display: grid; justify-items: center; gap: 2px; padding: 9px 4px; border-radius: 18px; font-size: 0.75rem; }
+.dock { position: fixed; z-index: 20; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); max-width: 420px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 6px; border: 1px solid var(--line); border-radius: 24px; background: var(--glass); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+.dock a { display: grid; justify-items: center; gap: 2px; padding: 9px 4px; border-radius: 18px; font-size: 0.7rem; }
 .root .dock a[aria-current="page"] { background: var(--accent); color: var(--on-accent); }
 
 @media (min-width: 800px) {
@@ -230,3 +230,54 @@
 .root .actions .lampSwitch { flex: 1 1 220px; width: auto; }
 
 .root[data-phase="dawn"] .orb, .root[data-phase="dusk"] .orb { top: 58%; }
+
+.page > .glass { margin-bottom: 14px; }
+.columns + .glass { margin-top: 14px; }
+
+/* Ship */
+.root .ship { max-width: none; overflow: visible; }
+.mast { stroke: var(--ink); stroke-width: 2.5; }
+.sail { fill: #fff; stroke: var(--ink); stroke-width: 2; }
+.sail2 { fill: var(--accent); stroke: var(--ink); stroke-width: 2; }
+.flag { fill: var(--gold); }
+.hull { fill: var(--ink); }
+
+/* Focus */
+.focus { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.clock { font-family: var(--font-ovo), Ovo, serif; font-size: clamp(4rem, 22vw, 7rem); font-weight: 400; line-height: 1; font-variant-numeric: tabular-nums; }
+.strait { position: relative; width: 100%; height: 66px; border-bottom: 3px dashed var(--water); }
+.strait span { position: absolute; bottom: 0; transition: left 0.5s linear; }
+.focus select { max-width: 420px; }
+
+/* Cove */
+.shipCard { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.meter { width: 100%; max-width: 360px; height: 10px; overflow: hidden; border-radius: 99px; background: var(--line); }
+.meter i { display: block; height: 100%; background: var(--gold); }
+.shipCard small { color: var(--muted); }
+.islands { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; margin-top: 12px !important; }
+.islands li { display: grid; justify-items: center; padding: 12px 6px; border: 1px solid var(--line); border-radius: 18px; text-align: center; }
+.islands li[data-found="true"] { border-color: var(--gold); }
+.islands span { font-size: 2rem; }
+.islands b { font-weight: 500; font-size: 0.85rem; }
+.islands small { color: var(--muted); }
+.bars { display: grid; grid-template-columns: repeat(7, 1fr); align-items: end; gap: 6px; margin: 12px 0; text-align: center; }
+.bars div { display: grid; justify-items: center; gap: 4px; }
+.bars i { width: 70%; min-height: 3px; border-radius: 8px; background: var(--water); }
+.bars small { color: var(--muted); font-size: 0.7rem; }
+
+/* Storm shelter */
+.week i[data-state="storm"], .legend i[data-state="storm"] { background: var(--water); border-color: var(--water); }
+.root .calendar button[data-state="storm"] { background: var(--water); border-color: var(--water); color: #06202a; }
+
+/* Celebration */
+.gull { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.root .gull svg { flex: none; width: 72px; height: 36px; fill: var(--ink); animation: glide 2.4s ease-in-out infinite; }
+.fireworks { position: fixed; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; }
+.burst { position: absolute; top: 24%; left: 22%; }
+.burst:nth-child(2) { top: 16%; left: 72%; }
+.burst:nth-child(3) { top: 42%; left: 55%; }
+.burst i { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); opacity: 0; animation: boom 1.4s ease-out 3; }
+.burst:nth-child(2) i { background: var(--accent); animation-delay: 0.45s; }
+.burst:nth-child(3) i { background: var(--water); animation-delay: 0.9s; }
+@keyframes boom { from { opacity: 1; transform: rotate(var(--a)) translateX(0); } to { opacity: 0; transform: rotate(var(--a)) translateX(90px); } }
+@keyframes glide { 50% { transform: translateY(-6px) rotate(-4deg); } }
