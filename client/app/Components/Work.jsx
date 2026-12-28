@@ -78,6 +78,8 @@ const Work = ({ preview = false }) => {
           {/* ===== Viewport (wide landscape) ===== */}
           <Link
             href={href}
+            target={current.slug === "daymark" ? "_blank" : undefined}
+            rel={current.slug === "daymark" ? "noopener noreferrer" : undefined}
             aria-label={`Open ${current.title}`}
             tabIndex={-1}
             onPointerEnter={(e) => {
@@ -193,6 +195,8 @@ const Work = ({ preview = false }) => {
 
               <Link
                 href={href}
+                target={current.slug === "daymark" ? "_blank" : undefined}
+                rel={current.slug === "daymark" ? "noopener noreferrer" : undefined}
                 className="group mt-6 inline-flex items-center gap-3 rounded-full bg-amber-400 px-7 py-3.5 text-base font-semibold text-black transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_-10px_rgba(202,138,4,0.7)]"
               >
                 View project

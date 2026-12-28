@@ -185,6 +185,8 @@ export default function WorkPage() {
                             <li className="py-1 pl-3">
                               <Link
                                 href={`/project/${w.slug}`}
+                                target={w.slug === "daymark" ? "_blank" : undefined}
+                                rel={w.slug === "daymark" ? "noopener noreferrer" : undefined}
                                 className="inline-flex min-h-8 items-center gap-1 text-sm font-medium text-amber-600 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-amber-400 dark:text-amber-400"
                               >
                                 Open project
@@ -233,6 +235,8 @@ export default function WorkPage() {
               {/* Click anywhere on the viewport to open the project */}
               <Link
                 href={href}
+                target={p.slug === "daymark" ? "_blank" : undefined}
+                rel={p.slug === "daymark" ? "noopener noreferrer" : undefined}
                 aria-label={`Open ${p.title}`}
                 tabIndex={-1}
                 className="absolute inset-0 z-[1] cursor-crosshair"
@@ -331,6 +335,8 @@ export default function WorkPage() {
 
               <Link
                 href={href}
+                target={p.slug === "daymark" ? "_blank" : undefined}
+                rel={p.slug === "daymark" ? "noopener noreferrer" : undefined}
                 className="group mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-full bg-amber-400 px-7 py-3 text-base font-semibold text-black outline-none transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_-10px_rgba(202,138,4,0.8)] focus-visible:ring-2 focus-visible:ring-black active:scale-95 dark:focus-visible:ring-white sm:w-auto lg:mt-0"
               >
                 View full project

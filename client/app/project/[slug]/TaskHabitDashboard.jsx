@@ -1,9 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import {
-  ArrowLeft,
   ArrowRight,
   Check,
   CheckCircle2,
@@ -76,34 +74,10 @@ export default function TaskHabitDashboard() {
   };
 
   return (
-    <article className="site-container pb-16 pt-24 sm:pt-28">
-      <Link
-        href="/project"
-        className="inline-flex min-h-11 items-center gap-2 text-sm text-gray-600 transition-colors hover:text-emerald-600 dark:text-white/65 dark:hover:text-emerald-400"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to projects
-      </Link>
-
-      <header className="mb-8 mt-6 flex flex-wrap items-end justify-between gap-5">
-        <div>
-          <p className="mb-2 flex items-center gap-2 font-mono text-xs uppercase tracking-[0.25em] text-emerald-700 dark:text-emerald-400">
-            <Sparkles className="h-4 w-4" />
-            Project 01 · Interactive preview
-          </p>
-          <h1 className="font-Ovo text-4xl leading-tight sm:text-5xl">Daymark</h1>
-          <p className="mt-2 max-w-2xl text-base leading-7 text-gray-600 dark:text-white/65">
-            A little more focus, a little less overwhelm. Keep your tasks and habits moving forward.
-          </p>
-        </div>
-        <span className="rounded-full border border-emerald-700/20 bg-emerald-500/10 px-4 py-2 text-sm font-medium text-emerald-800 dark:border-emerald-300/20 dark:text-emerald-300">
-          Your personal daily space
-        </span>
-      </header>
-
+    <article className="min-h-screen w-full bg-[#f7f8f5] px-4 py-5 text-slate-900 dark:bg-[#151a19] dark:text-white sm:px-6 sm:py-8 lg:px-10">
       <section
         aria-label="Daymark to-do list and habit tracker demo"
-        className="overflow-hidden rounded-[1.75rem] border border-slate-200 bg-[#f7f8f5] shadow-xl shadow-slate-900/5 dark:border-white/10 dark:bg-[#151a19] dark:shadow-black/20"
+        className="mx-auto min-h-[calc(100vh-2.5rem)] max-w-[1800px] overflow-hidden rounded-[1.75rem] border border-slate-200 bg-[#f7f8f5] shadow-xl shadow-slate-900/5 dark:border-white/10 dark:bg-[#151a19] dark:shadow-black/20 sm:min-h-[calc(100vh-4rem)]"
       >
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/80 px-5 py-4 dark:border-white/10 sm:px-8">
           <div className="flex items-center gap-3">
