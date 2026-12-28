@@ -4,8 +4,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { workData } from "@/assets/assets";
+import TaskHabitDashboard from "./TaskHabitDashboard";
 
 export default function ProjectDetail({ project }) {
+  if (project.slug === "daymark") {
+    return <TaskHabitDashboard />;
+  }
+
   const otherProjects = workData.filter((item) => item.slug !== project.slug).slice(0, 3);
 
   return (

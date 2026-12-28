@@ -124,6 +124,14 @@ export const assets = {
 
 export const workData = [
     {
+        slug: 'daymark',
+        title: 'Daymark · To-do & Habit Tracker',
+        description: 'A calm daily planner that brings tasks, routines, and progress into one focused workspace.',
+        summary: 'Plan your day, build consistency, and celebrate small wins in a thoughtfully designed productivity dashboard.',
+        bgImage: '/work-3.webp',
+        tools: ['Next.js', 'React', 'Tailwind CSS'],
+    },
+    {
         slug: 'cad-modeling',
         title: 'CAD Modeling',
         description: 'Modelling 3D Designs',
